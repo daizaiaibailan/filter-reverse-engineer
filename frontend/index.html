@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>滤镜反向工程</title>
+<style>
+:root {
+  --bg: #0f0f12;
+  --panel: #1a1a20;
+  --border: #2a2a35;
+  --text: #e0e0e8;
+  --text2: #8888a0;
+  --accent: #6c5ce7;
+  --accent2: #a29bfe;
+  --good: #00d2a0;
+  --warn: #ffeaa7;
+  --radius: 12px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+.container { max-width: 900px; margin: 0 auto; padding: 24px 20px; }
+
+/* header */
+.header { text-align: center; margin-bottom: 32px; }
+.header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+.header h1 span { color: var(--accent2); }
+.header p { color: var(--text2); margin-top: 6px; font-size: 14px; }
+
+/* upload zone */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 48px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s;
+  background: var(--panel);
+  position: relative;
+}
+.upload-zone:hover { border-color: var(--accent); background: #1e1e2a; }
+.upload-zone.dragover { border-color: var(--accent2); background: #22223a; }
+.upload-zone .icon { font-size: 48px; margin-bottom: 12px; }
+.upload-zone .title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.upload-zone .hint { font-size: 13px; color: var(--text2); }
+.upload-zone input { display: none; }
+
+/* preview */
+.preview-row { display: none; gap: 16px; margin-top: 16px; }
+.preview-row.show { display: flex; }
+.preview-row img {
+  max-width: 300px; max-height: 300px; border-radius: var(--radius);
+  border: 1px solid var(--border); object-fit: contain; background: #000;
+}
+
+/* filters */
+.filters {
+  display: none; gap: 12px; margin-top: 16px; flex-wrap: wrap; align-items: center;
+}
+.filters.show { display: flex; }
+.filters select, .filters button {
+  padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); font-size: 14px; cursor: pointer;
+}
+.filters button.primary {
+  background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600;
+  padding: 10px 28px;
+}
+.filters button.primary:hover { background: #5b4bd5; }
+.filters button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.filters label { font-size: 13px; color: var(--text2); }
+
+/* loading */
+.loading { display: none; text-align: center; padding: 24px; }
+.loading.show { display: block; }
+.spinner {
+  width: 32px; height: 32px; border: 3px solid var(--border);
+  border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite;
+  margin: 0 auto 12px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading p { color: var(--text2); font-size: 14px; }
+
+/* results */
+.results { display: none; margin-top: 24px; }
+.results.show { display: block; }
+
+/* diagnosis card */
+.diag-card {
+  background: var(--panel); border-radius: var(--radius); border: 1px solid var(--border);
+  padding: 20px; margin-bottom: 16px;
+}
+.diag-card h3 { font-size: 16px; margin-bottom: 10px; color: var(--accent2); }
+.diag-meta { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; }
+.diag-meta span { color: var(--text2); }
+.diag-meta strong { color: var(--text); }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.tag {
+  background: #2a2a3a; color: var(--accent2); padding: 3px 10px;
+  border-radius: 20px; font-size: 12px;
+}
+
+/* match cards */
+.match-card {
+  background: var(--panel); border-radius: var(--radius); border: 1px solid var(--border);
+  padding: 20px; margin-bottom: 14px; position: relative;
+}
+.match-card.top { border-color: var(--accent); }
+.match-rank {
+  position: absolute; top: -10px; left: 16px; background: var(--accent);
+  color: #fff; font-weight: 700; font-size: 13px; padding: 3px 12px; border-radius: 20px;
+}
+.match-header { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 6px; }
+.match-header h4 { font-size: 18px; margin-bottom: 2px; }
+.match-score {
+  font-size: 24px; font-weight: 700; color: var(--good);
+}
+.match-meta { font-size: 13px; color: var(--text2); margin: 6px 0 12px; }
+.match-meta span { margin-right: 12px; }
+
+/* params grid */
+.params-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 6px; margin: 12px 0;
+}
+.param-item {
+  display: flex; justify-content: space-between; font-size: 13px;
+  padding: 4px 8px; background: #12121a; border-radius: 6px;
+}
+.param-item .key { color: var(--text2); }
+.param-item .val { font-weight: 600; font-variant-numeric: tabular-nums; }
+.param-item .val.positive { color: var(--warn); }
+.param-item .val.negative { color: #74b9ff; }
+
+/* buttons */
+.btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.btn {
+  padding: 7px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  cursor: pointer; text-decoration: none; transition: all .15s;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text);
+}
+.btn:hover { background: #2a2a38; }
+.btn.download {
+  background: var(--good); color: #000; border-color: var(--good);
+}
+.btn.download:hover { background: #00e8b4; }
+.btn.xmp {
+  background: #0984e3; color: #fff; border-color: #0984e3;
+}
+.btn.xmp:hover { background: #0773c5; }
+
+/* footer */
+.footer {
+  margin-top: 32px; text-align: center; font-size: 12px; color: var(--text2);
+  padding: 20px;
+}
+
+/* error */
+.error-msg {
+  background: #3d1a1a; border: 1px solid #e17055; color: #fab1a0;
+  padding: 12px 16px; border-radius: 8px; margin-top: 12px; font-size: 14px; display: none;
+}
+.error-msg.show { display: block; }
+
+/* empty state */
+.empty { text-align: center; padding: 40px; color: var(--text2); }
+.empty p { font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>滤镜<span>反向工程</span></h1>
+    <p>上传参考图 → AI 识别调色特征 → 匹配最接近的预设参数</p>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-zone" id="uploadZone">
+    <div class="icon">📤</div>
+    <div class="title">点击或拖拽上传参考图片</div>
+    <div class="hint">支持 JPG / PNG / WebP，最大 20MB</div>
+    <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/bmp">
+  </div>
+
+  <!-- Preview -->
+  <div class="preview-row" id="previewRow">
+    <img id="previewImg" alt="预览">
+    <div>
+      <div class="diag-meta" id="previewMeta"></div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters" id="filters">
+    <div>
+      <label>工具筛选</label>
+      <select id="toolFilter">
+        <option value="">不限</option>
+        <option value="xingtu">醒图</option>
+        <option value="meitu">美图秀秀</option>
+        <option value="lightroom">Lightroom</option>
+      </select>
+    </div>
+    <div>
+      <label>风格偏好</label>
+      <select id="styleFilter">
+        <option value="">不限</option>
+        <option value="natural">自然原生</option>
+        <option value="korean">韩系清透</option>
+        <option value="japanese">日系清新</option>
+        <option value="vintage">复古胶片</option>
+        <option value="film">电影感</option>
+        <option value="cyberpunk">赛博风</option>
+      </select>
+    </div>
+    <div>
+      <label>返回数量</label>
+      <select id="topK">
+        <option value="3" selected>3</option>
+        <option value="5">5</option>
+      </select>
+    </div>
+    <button class="primary" id="analyzeBtn">🔍 开始分析</button>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>正在用 AI 分析图片调色特征...</p>
+    <p style="font-size:12px;color:var(--text2)">可能需要 5-10 秒</p>
+  </div>
+
+  <!-- Error -->
+  <div class="error-msg" id="errorMsg"></div>
+
+  <!-- Results -->
+  <div class="results" id="results"></div>
+</div>
+
+<div class="footer">
+  滤镜反向工程 Skill · 参数仅供参考，请根据原图微调 · 修图仅用于个人娱乐
+</div>
+
+<script>
+const API = '/api';
+let currentFile = null;
+
+// ── DOM refs ──
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const previewRow = document.getElementById('previewRow');
+const previewImg = document.getElementById('previewImg');
+const previewMeta = document.getElementById('previewMeta');
+const filters = document.getElementById('filters');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const loading = document.getElementById('loading');
+const errorMsg = document.getElementById('errorMsg');
+const resultsDiv = document.getElementById('results');
+const toolFilter = document.getElementById('toolFilter');
+const styleFilter = document.getElementById('styleFilter');
+const topK = document.getElementById('topK');
+
+// ── Upload handlers ──
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files.length) handleFile(fileInput.files[0]);
+});
+
+function handleFile(file) {
+  if (!file.type.startsWith('image/')) {
+    showError('请上传图片文件'); return;
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    showError('图片大小不能超过 20MB'); return;
+  }
+  currentFile = file;
+  const url = URL.createObjectURL(file);
+  previewImg.src = url;
+  previewMeta.innerHTML = `<strong>${file.name}</strong> · ${(file.size / 1024).toFixed(1)} KB`;
+  previewRow.classList.add('show');
+  filters.classList.add('show');
+  resultsDiv.classList.remove('show');
+  errorMsg.classList.remove('show');
+}
+
+// ── Analyze ──
+analyzeBtn.addEventListener('click', async () => {
+  if (!currentFile) return;
+  loading.classList.add('show');
+  errorMsg.classList.remove('show');
+  resultsDiv.classList.remove('show');
+  analyzeBtn.disabled = true;
+
+  const form = new FormData();
+  form.append('image', currentFile);
+  if (toolFilter.value) form.append('tool_filter', toolFilter.value);
+  if (styleFilter.value) form.append('style_preference', styleFilter.value);
+  form.append('top_k', topK.value);
+
+  try {
+    const res = await fetch(`${API}/analyze`, { method: 'POST', body: form });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.detail || '分析失败'); }
+    const data = await res.json();
+    renderResults(data);
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    loading.classList.remove('show');
+    analyzeBtn.disabled = false;
+  }
+});
+
+// ── Render ──
+function renderResults(data) {
+  const { diagnosis, matches } = data;
+  let html = '';
+
+  // Diagnosis
+  if (diagnosis) {
+    const feats = diagnosis.features;
+    html += `<div class="diag-card">
+      <h3>📸 图片诊断</h3>
+      <div class="diag-meta">
+        <span>类型: <strong>${feats.image_type}</strong></span>
+        <span>推荐风格: <strong>${diagnosis.suggested_style}</strong></span>
+      </div>
+      <p style="margin:8px 0;font-size:14px;color:var(--text2)">${diagnosis.description}</p>`;
+
+    if (feats.dominant_colors && feats.dominant_colors.length) {
+      html += `<div class="tags">
+        ${feats.dominant_colors.map(c => `<span class="tag">${c}</span>`).join('')}
+        ${(feats.style_tags || []).map(t => `<span class="tag">${t}</span>`).join('')}
+      </div>`;
+    }
+    html += `</div>`;
+  }
+
+  // Matches
+  if (matches && matches.length) {
+    matches.forEach((m, idx) => {
+      const top = idx === 0 ? ' top' : '';
+      const score = (m.match_score * 100).toFixed(1);
+      const toolNames = { xingtu: '醒图', meitu: '美图秀秀', lightroom: 'Lightroom' };
+      const toolName = toolNames[m.tool] || m.tool;
+
+      html += `<div class="match-card${top}">
+        <div class="match-rank">#${m.rank} · ${score}% 匹配</div>
+        <div class="match-header">
+          <h4>${m.style_name}</h4>
+          <span class="match-score">${score}%</span>
+        </div>
+        <div class="match-meta">
+          <span>工具: ${toolName}</span>
+          <span>操作: ${m.tool_path}</span>
+          <span>难度: ${m.difficulty}</span>
+        </div>`;
+
+      // Tags
+      if (m.tags && m.tags.length) {
+        html += `<div class="tags">${m.tags.map(t => `<span class="tag">${t}</span>`).join('')}</div>`;
+      }
+
+      // Params
+      html += `<div class="params-grid">`;
+      const paramLabels = {
+        brightness:'亮度', contrast:'对比度', highlights:'高光', shadows:'阴影',
+        whites:'白色色阶', blacks:'黑色色阶', color_temp:'色温', tint:'色调',
+        saturation:'饱和度', vibrance:'自然饱和度', texture:'纹理/磨皮', clarity:'清晰度',
+        dehaze:'去雾', grain:'颗粒', fade:'褪色', vignette:'暗角', sharpness:'锐化',
+        skin_smooth:'美颜磨皮', skin_whiten:'美颜美白',
+      };
+      for (const [k, v] of Object.entries(m.params)) {
+        if (v === 0 || v === undefined || v === null) continue;
+        const label = paramLabels[k] || k;
+        const valClass = v > 0 ? 'positive' : (v < 0 ? 'negative' : '');
+        html += `<div class="param-item">
+          <span class="key">${label}</span>
+          <span class="val ${valClass}">${v > 0 ? '+' : ''}${v}</span>
+        </div>`;
+      }
+      html += `</div>`;
+
+      // Download buttons
+      html += `<div class="btn-row">
+        <a class="btn download" href="${API}/download/${m.preset_id}" download>⬇ JSON预设</a>`;
+      if (m.tool === 'lightroom') {
+        html += `<a class="btn xmp" href="${API}/download/${m.preset_id}/xmp" download>⬇ LR预设 (.xmp)</a>`;
+      }
+      html += `<button class="btn" onclick="copyParams(${JSON.stringify(m.params).replace(/"/g, '&quot;')})">📋 复制参数</button>`;
+      html += `</div>`;
+
+      if (m.source) {
+        html += `<div style="margin-top:8px;font-size:12px;color:var(--text2)">📎 ${m.source}</div>`;
+      }
+      html += `</div>`;
+    });
+  } else {
+    html += `<div class="empty"><p>未找到匹配的预设，请尝试去除工具筛选或上传其他图片</p></div>`;
+  }
+
+  resultsDiv.innerHTML = html;
+  resultsDiv.classList.add('show');
+}
+
+function copyParams(params) {
+  let text = '';
+  const labels = {
+    brightness:'亮度', contrast:'对比度', highlights:'高光', shadows:'阴影',
+    whites:'白色色阶', blacks:'黑色色阶', color_temp:'色温', tint:'色调',
+    saturation:'饱和度', vibrance:'自然饱和度', texture:'纹理/磨皮', clarity:'清晰度',
+    dehaze:'去雾', grain:'颗粒', fade:'褪色', vignette:'暗角', sharpness:'锐化',
+    skin_smooth:'美颜磨皮', skin_whiten:'美颜美白',
+  };
+  for (const [k, v] of Object.entries(params)) {
+    if (v === 0 || v === undefined || v === null) continue;
+    text += `${labels[k] || k}: ${v > 0 ? '+' : ''}${v}\n`;
+  }
+  navigator.clipboard.writeText(text).then(() => {
+    alert('参数已复制到剪贴板');
+  });
+}
+
+function showError(msg) {
+  errorMsg.textContent = '❌ ' + msg;
+  errorMsg.classList.add('show');
+  loading.classList.remove('show');
+  analyzeBtn.disabled = false;
+}
+</script>
+</body>
+</html>

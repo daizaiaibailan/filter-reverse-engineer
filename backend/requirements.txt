@@ -1,0 +1,24 @@
+# Filter Reverse Engineering Skill - Dependencies
+
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.18
+
+faiss-cpu>=1.8.0
+sentence-transformers==3.3.1
+
+openai>=1.58.0
+httpx>=0.28.0
+
+pydantic==2.10.3
+jsonlines==3.1.0
+Pillow==11.0.0
+numpy>=1.24.0
+
+lxml==5.3.0
+opencv-python-headless>=4.10.0
+
+python-dotenv==1.0.1
+tqdm==4.67.1
+
+pytest==8.3.4
